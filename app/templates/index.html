@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <main class="container py-5">
+    <!-- Primary hero section to confirm the Bootstrap starter layout. -->
+    <section class="text-center">
+      <img
+        src="/static/branding/wts-logo-horizontal.png"
+        alt="Work Time Services"
+        class="img-fluid mb-4"
+        style="max-width: 320px;"
+      >
+      <h1 class="display-5 fw-bold">Work Time Services</h1>
+      <p class="lead text-muted">
+        Multi-tenant work time, timesheet, and overtime management built for scale.
+      </p>
+      <div class="d-flex flex-column flex-sm-row justify-content-center gap-3 mt-4">
+        <a class="btn btn-primary" href="#">Get Started</a>
+        <a class="btn btn-outline-secondary" href="#">Request a Demo</a>
+      </div>
+    </section>
+  </main>
+{% endblock %}
