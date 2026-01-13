@@ -37,8 +37,12 @@
               Signed in as {{ g.current_user.username }}
             </span>
             {% if g.current_user.role_name == "admin" %}
-              <a class="btn btn-outline-primary btn-sm" href="{{ url_for('auth.admin_dashboard') }}">
-                Admin
+              <!-- Admin-only navigation: add more links here as admin features grow. -->
+              <a class="btn btn-outline-primary btn-sm" href="{{ url_for('auth.admin_users') }}">
+                User management
+              </a>
+              <a class="btn btn-outline-primary btn-sm" href="{{ url_for('auth.admin_roles') }}">
+                Role management
               </a>
             {% endif %}
             <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('auth.logout') }}">Sign out</a>
