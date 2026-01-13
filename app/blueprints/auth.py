@@ -156,7 +156,15 @@ def load_logged_in_user() -> None:
         return
 
     # This keeps templates and routes simple: use g.current_user everywhere.
-    g.current_user = _fetch_user_by_id(int(user_id))
+    user = _fetch_user_by_id(int(user_id))
+    # Immediate session invalidation is required so disabling or deleting a user
+    # (or disabling a role) revokes access without waiting for session expiry.
+    if not user or not user["enabled"] or not user["role_enabled"]:
+        session.clear()
+        g.current_user = None
+        return
+
+    g.current_user = user
 
 
 @auth_blueprint.before_app_request
