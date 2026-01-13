@@ -1,4 +1,4 @@
-"""Application factory for the WTS Flask app."""
+"""Application factory for the Flask SaaS template app."""
 
 import importlib
 import logging
