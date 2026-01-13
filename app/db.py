@@ -61,17 +61,15 @@ def get_engine() -> Engine:
 
 @contextmanager
 def get_connection() -> Generator[Connection, None, None]:
-    """Yield a database connection from the shared engine.
+    """Yield a database connection wrapped in a transaction.
 
-    This context manager handles opening and closing the connection so callers
-    can focus on query logic and not on cleanup.
+    SQLAlchemy 2.x requires an explicit transaction for writes to persist.
+    Using `engine.begin()` ensures that any INSERT/UPDATE/DELETE inside this
+    context is committed on success and rolled back on error.
     """
 
-    connection = get_engine().connect()
-    try:
+    with get_engine().begin() as connection:
         yield connection
-    finally:
-        connection.close()
 
 
 def dispose_engine() -> None:

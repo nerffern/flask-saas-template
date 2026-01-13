@@ -88,8 +88,10 @@ def fetch_something() -> None:
         connection.execute("SELECT 1")
 ```
 
-Connection configuration uses `DATABASE_URL` when set, or the individual
-`DB_*` variables otherwise. Pool configuration is controlled by `DB_POOL_SIZE`,
+The helper wraps the connection in a transaction, so writes are automatically
+committed when the context exits successfully and rolled back on error.
+Connection configuration uses `DATABASE_URL` when set, or the individual `DB_*`
+variables otherwise. Pool configuration is controlled by `DB_POOL_SIZE`,
 `DB_MAX_OVERFLOW`, and `DB_POOL_TIMEOUT` in `.env`.
 
 ### Passwords, tokens, and sensitive values
