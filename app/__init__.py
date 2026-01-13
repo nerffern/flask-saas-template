@@ -4,13 +4,15 @@ import importlib
 import logging
 import os
 
-from flask import Flask
+from flask import Flask, render_template, request
+from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.blueprints.auth import auth_blueprint
 from app.blueprints.main import main_blueprint
 from app.blueprints.api import api_blueprint
 from app.config import DevelopmentConfig
+from app.startup import run_startup_checks
 
 
 def _load_dotenv_if_available() -> bool:
@@ -136,11 +138,46 @@ def create_app(config_object=DevelopmentConfig) -> Flask:
 
     # Store a flag for debugging when .env values were applied.
     app.config["DOTENV_LOADED"] = dotenv_loaded
+    # CSRF protection is enabled by default to protect session-authenticated forms.
+    # Set WTS_CSRF_ENABLED=false (or CSRF_ENABLED=false) in tests to disable.
+    app.config.setdefault("CSRF_ENABLED", True)
+    if "WTS_CSRF_ENABLED" in os.environ:
+        app.config["CSRF_ENABLED"] = os.getenv("WTS_CSRF_ENABLED", "true").lower() in {
+            "true",
+            "1",
+            "yes",
+        }
+    if "CSRF_ENABLED" in os.environ:
+        app.config["CSRF_ENABLED"] = os.getenv("CSRF_ENABLED", "true").lower() in {
+            "true",
+            "1",
+            "yes",
+        }
 
     # Register the main blueprint (future blueprints can follow this pattern).
     app.register_blueprint(main_blueprint)
     app.register_blueprint(auth_blueprint)
     app.register_blueprint(api_blueprint)
+
+    # Enable CSRF protection for session-backed forms. API endpoints should
+    # remain JSON-only, so we explicitly exempt the API blueprint.
+    if app.config["CSRF_ENABLED"]:
+        csrf = CSRFProtect(app)
+        csrf.exempt(api_blueprint)
+
+    startup_errors = run_startup_checks()
+    app.config["STARTUP_ERRORS"] = startup_errors
+
+    if startup_errors:
+        app.logger.error("Startup validation failed: %s", startup_errors)
+
+        @app.before_request
+        def block_requests_during_startup_failure():  # type: ignore[override]
+            """Block requests when startup validation fails."""
+
+            if request.path == "/health":
+                return None
+            return render_template("startup_error.html", errors=startup_errors), 503
 
     _apply_proxy_fix(app)
     _apply_security_headers(app)

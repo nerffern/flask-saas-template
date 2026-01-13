@@ -22,6 +22,64 @@ WTS – Work Time Services - Multi-tenant work sheet & overtime management syste
    python run.py
    ```
 
+## Startup validation + bootstrap (beginner-friendly overview)
+
+The app runs a short startup checklist before serving requests. This ensures
+the environment and database are ready before anyone can sign in. If a check
+fails, the app serves a technical error page for every route except `/health`.
+
+The startup sequence currently does the following (in order):
+
+1. Loads environment variables (including `.env` if `python-dotenv` is present).
+2. Validates required variables (`SECRET_KEY`, database settings, admin credentials).
+3. Verifies database connectivity.
+4. Creates foundational tables (`roles`, `web_users`) if missing.
+5. Ensures the `admin` and `user` system roles exist.
+6. Ensures the admin user (from `WTS_ADMIN_USERNAME` / `WTS_ADMIN_PASSWORD`) exists.
+
+All of these checks live in `app/startup.py` and are intentionally easy to read
+so you can add new checks later.
+
+## Admin bootstrap credentials (required)
+
+Set these in your `.env` file before the first run so the admin user can be
+provisioned automatically:
+
+```bash
+WTS_ADMIN_USERNAME=admin
+WTS_ADMIN_PASSWORD=change-me-now
+```
+
+If these values are missing, the app will not start normally and will display
+the startup error page.
+
+### Forced password change (admin bootstrap safety)
+
+When the admin user is created from `WTS_ADMIN_PASSWORD` or reset via
+`WTS_ADMIN_RESET_PASSWORD`, the account is flagged to force a password update
+on next login. The admin must provide the current password and set a new one
+before accessing any other routes.
+
+### Admin password recovery (explicit, opt-in)
+
+If you lose access to the admin account, you can explicitly reset the admin
+password on the next startup:
+
+```bash
+WTS_ADMIN_RESET_PASSWORD=true
+WTS_ADMIN_PASSWORD=your-new-strong-password
+```
+
+When `WTS_ADMIN_RESET_PASSWORD` is set to `true`, startup will **only** reset
+the admin user's password and log a clear security warning. No other users are
+modified. Leave it unset (or `false`) during normal operation.
+
+### Destructive actions require password confirmation
+
+User and role deletions require the current admin password to be entered again
+as a safety check. This reduces the chance of accidental or hijacked deletions
+in shared admin sessions.
+
 ## Initial database setup (PostgreSQL)
 
 Before running the app for the first time, create the database user and schema.
@@ -57,6 +115,22 @@ whether the file was loaded at startup.
 - Production enforces a strict CSP and security headers (HSTS, secure cookies).
 
 You can tune these settings in `app/config.py`.
+
+### CSRF protection (required for session-based forms)
+
+This template enables Flask-WTF CSRF protection by default to protect any
+session-authenticated POSTs (login, admin forms). CSRF works by generating a
+per-session token that must be submitted with each HTML form, blocking
+cross-site form submissions from other origins.
+
+To add CSRF protection to new forms, include the hidden field:
+
+```html
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+```
+
+If you need to disable CSRF in tests or for API-only deployments, set
+`WTS_CSRF_ENABLED=false` (or `CSRF_ENABLED=false`) in the environment.
 
 ## Database notes (PostgreSQL)
 

@@ -28,6 +28,44 @@
     <title>Work Time Services</title>
   </head>
   <body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom">
+      <div class="container">
+        <a class="navbar-brand fw-semibold" href="/">WTS</a>
+        <div class="ms-auto d-flex gap-2">
+          {% if g.current_user %}
+            <span class="navbar-text text-muted">
+              Signed in as {{ g.current_user.username }}
+            </span>
+            {% if g.current_user.role_name == "admin" %}
+              <!-- Admin-only navigation: add more links here as admin features grow. -->
+              <a class="btn btn-outline-primary btn-sm" href="{{ url_for('auth.admin_users') }}">
+                User management
+              </a>
+              <a class="btn btn-outline-primary btn-sm" href="{{ url_for('auth.admin_roles') }}">
+                Role management
+              </a>
+            {% endif %}
+            <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('auth.logout') }}">Sign out</a>
+          {% else %}
+            <a class="btn btn-primary btn-sm" href="{{ url_for('auth.login') }}">Sign in</a>
+          {% endif %}
+        </div>
+      </div>
+    </nav>
+
+    <div class="container mt-3">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+    </div>
+
     {% block content %}{% endblock %}
 
     <!-- Bootstrap bundle (includes Popper). -->
