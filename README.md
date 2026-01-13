@@ -22,6 +22,20 @@ WTS – Work Time Services - Multi-tenant work sheet & overtime management syste
    python run.py
    ```
 
+## Initial database setup (PostgreSQL)
+
+Before running the app for the first time, create the database user and schema.
+You can run the following commands as a Postgres superuser:
+
+```sql
+CREATE USER wts_user WITH PASSWORD 'changeme';
+CREATE DATABASE wts_platform OWNER wts_user;
+GRANT ALL PRIVILEGES ON DATABASE wts_platform TO wts_user;
+```
+
+Update the values to match your `.env` (or `DATABASE_URL`) if you use different
+credentials.
+
 ## Which entrypoint should I use?
 
 - **`run.py`** → local development (uses Flask's built-in server).
@@ -52,6 +66,46 @@ is available and credentials are correct in `.env`.
 
 **Placeholder (planned):** automatic database creation + migrations on startup
 will live here once the database layer is added.
+
+### Database helper guidance
+
+As the data layer grows, prefer a shared database connection helper (for example,
+an SQLAlchemy engine or pooled connection factory) that is imported wherever
+queries are executed. Centralizing the connection lifecycle avoids duplicate
+configuration, ensures consistent pooling/timeouts, and makes it easier to add
+cross-cutting concerns (tracing, retries, read/write splitting) later.
+
+This repository now ships a simple helper in `app/db.py` that provides a shared
+SQLAlchemy engine and a context-managed connection. Import and use it like this
+when you start wiring up queries:
+
+```python
+from app.db import get_connection
+
+
+def fetch_something() -> None:
+    with get_connection() as connection:
+        connection.execute("SELECT 1")
+```
+
+Connection configuration uses `DATABASE_URL` when set, or the individual
+`DB_*` variables otherwise. Pool configuration is controlled by `DB_POOL_SIZE`,
+`DB_MAX_OVERFLOW`, and `DB_POOL_TIMEOUT` in `.env`.
+
+### Passwords, tokens, and sensitive values
+
+Store user passwords using a slow, adaptive password hash (bcrypt or Argon2).
+Use a per-password salt and an appropriate work factor, and never store
+plaintext passwords or reversible ciphertext. For API tokens or secrets that
+must be verifiable, store a hash (e.g., bcrypt) and compare on access so the
+raw value is never persisted.
+
+### SECRET_KEY expectations
+
+`SECRET_KEY` must be stable across restarts and shared by all running instances
+(including Kubernetes replicas) so that session cookies and CSRF tokens remain
+valid. Avoid generating a random key at startup in production, because each new
+instance would invalidate existing sessions across the cluster.
 
 ## Production
 
