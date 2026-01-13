@@ -1,4 +1,4 @@
-"""Shared database helper utilities for the WTS platform.
+"""Shared database helper utilities for the Flask SaaS template.
 
 This module centralizes database connection configuration so every part of the
 app uses the same settings (pool sizes, timeouts, etc.). It does not execute any

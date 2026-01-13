@@ -1,4 +1,4 @@
-"""Startup validation and bootstrap logic for the WTS Flask app.
+"""Startup validation and bootstrap logic for the Flask SaaS template.
 
 This module is intentionally verbose and linear. The goal is to make the
 startup sequence easy to follow for new developers and straightforward to
@@ -34,7 +34,7 @@ def _validate_required_env_vars() -> List[str]:
 
     We explicitly validate the admin bootstrap credentials and database
     connection settings. Keeping this logic explicit makes it easier for
-    newcomers to understand what the app needs to run.
+    newcomers to understand what the template needs to run.
     """
 
     errors: List[str] = []
@@ -184,7 +184,7 @@ def _ensure_system_roles() -> List[str]:
 
 
 def _ensure_admin_user() -> List[str]:
-    """Ensure the configured admin user exists and is assigned the admin role."""
+    """Ensure the bootstrap admin user exists and is assigned the admin role."""
 
     username = os.getenv("WTS_ADMIN_USERNAME")
     password = os.getenv("WTS_ADMIN_PASSWORD")
