@@ -1,47 +1,83 @@
-const CACHE_NAME = 'my-web-app-cache-v1';
-const urlsToCache = [
+// Service worker for Work Time Services (WTS).
+// This uses a network-first strategy for HTML navigation and cache-first for static assets.
+
+const CACHE_VERSION = 'wts-cache-v1';
+const STATIC_ASSETS = [
   '/',
+  '/offline',
+  '/manifest.json',
   '/favicon.ico',
-  // '/favicon-16x16.png',
-  // '/favicon-32x32.png',
-  '/static/css/style.css',
+  '/static/css/bootstrap.min.css',
+  '/static/css/theme.css',
+  '/static/css/material-symbols.css',
   '/static/icons/apple-touch-icon.png',
-  '/static/icons/icon-192x192.png',
-  '/static/icons/icon-512x512.png'
+  '/static/icons/android-chrome-192x192.png',
+  '/static/icons/android-chrome-512x512.png',
+  '/static/branding/wts-logo-horizontal.png'
 ];
 
-// Install the service worker
 self.addEventListener('install', event => {
+  // Pre-cache the shell so the app loads quickly when offline.
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => {
-        return cache.addAll(urlsToCache);
-      })
+    caches.open(CACHE_VERSION).then(cache => cache.addAll(STATIC_ASSETS))
   );
 });
 
-// Fetch resources
-self.addEventListener('fetch', event => {
-  event.respondWith(
-    caches.match(event.request)
-      .then(response => {
-        return response || fetch(event.request);
-      })
-  );
-});
-
-// Update the service worker
 self.addEventListener('activate', event => {
-  const cacheWhitelist = [CACHE_NAME];
+  // Clean up old caches to avoid serving stale assets.
   event.waitUntil(
-    caches.keys().then(cacheNames => {
-      return Promise.all(
+    caches.keys().then(cacheNames =>
+      Promise.all(
         cacheNames.map(cacheName => {
-          if (!cacheWhitelist.includes(cacheName)) {
+          if (cacheName !== CACHE_VERSION) {
             return caches.delete(cacheName);
           }
+          return null;
         })
-      );
+      )
+    )
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+
+  // Only handle GET requests from our own origin.
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) {
+    return;
+  }
+
+  // Avoid caching authenticated or API responses.
+  if (request.url.includes('/auth') || request.url.includes('/api')) {
+    return;
+  }
+
+  // For navigation requests, try the network first and fall back to offline page.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          const responseClone = response.clone();
+          caches.open(CACHE_VERSION).then(cache => cache.put(request, responseClone));
+          return response;
+        })
+        .catch(() => caches.match('/offline'))
+    );
+    return;
+  }
+
+  // For static assets, use cache-first with a network fallback.
+  event.respondWith(
+    caches.match(request).then(cachedResponse => {
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+
+      return fetch(request).then(response => {
+        const responseClone = response.clone();
+        caches.open(CACHE_VERSION).then(cache => cache.put(request, responseClone));
+        return response;
+      });
     })
   );
 });

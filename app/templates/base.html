@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Charset should be first to ensure correct parsing. -->
+    <meta charset="utf-8">
+    <!-- Responsive viewport is essential for PWA experiences. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Work Time Services – Multi-tenant work time, timesheet and overtime management system">
+
+    <!-- Theme color is used by mobile browsers to tint the UI. -->
+    <meta name="theme-color" content="#0EA5A4">
+
+    <!-- Apple PWA compatibility tags. -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="WTS">
+
+    <!-- Icons and manifest references. -->
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+
+    <!-- Stylesheets: Bootstrap first, then the custom theme. -->
+    <link rel="stylesheet" href="/static/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/static/css/theme.css">
+    <link rel="stylesheet" href="/static/css/material-symbols.css">
+
+    <title>Work Time Services</title>
+  </head>
+  <body class="bg-light">
+    {% block content %}{% endblock %}
+
+    <!-- Bootstrap bundle (includes Popper). -->
+    <script src="/static/js/bootstrap.bundle.min.js" defer></script>
+
+    <!-- Register the service worker for offline support. -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+            .catch(error => {
+              console.error('Service worker registration failed:', error);
+            });
+        });
+      }
+    </script>
+  </body>
+</html>
