@@ -17,6 +17,7 @@ class BaseConfig:
     SEND_FILE_MAX_AGE_DEFAULT: int = 60 * 60 * 24
 
     # Flask will use this for session cookies and other internal crypto.
+    # Always set this in production via environment variables.
     SECRET_KEY: str = os.getenv("SECRET_KEY", "change-me")
 
     # Optional flag to indicate if dotenv was loaded (set at runtime by the app).

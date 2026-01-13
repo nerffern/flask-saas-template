@@ -2,14 +2,38 @@
 
 WTS – Work Time Services - Multi-tenant work sheet & overtime management system.
 
-## Local development
+## Quick start
 
-```bash
-python run.py
-```
+1. Copy the example environment file and adjust values:
 
-Create a `.env` file to store environment-specific settings such as database
-credentials and secret keys.
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Install dependencies:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. Run the development server:
+
+   ```bash
+   python run.py
+   ```
+
+## Environment variables
+
+All environment variables are documented in `.env.example`. This includes
+Postgres connection details, Flask secrets, and optional reverse-proxy settings.
+The app loads `.env` automatically if `python-dotenv` is installed and logs
+whether the file was loaded at startup.
+
+## Database notes (PostgreSQL)
+
+The app is designed to connect to PostgreSQL. A future startup step will create
+the target database if it does not already exist. For now, ensure the database
+is available and credentials are correct in `.env`.
 
 ## Production
 

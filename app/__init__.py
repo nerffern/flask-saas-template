@@ -30,6 +30,8 @@ def _apply_proxy_fix(app: Flask) -> None:
     if os.getenv("WTS_PROXY_FIX", "false").lower() not in {"true", "1", "yes"}:
         return
 
+    # Each X_* value is the number of proxies that set the header.
+    # Keep these at 1 unless your request chain is more complex.
     x_for = int(os.getenv("WTS_PROXY_FIX_X_FOR", "1"))
     x_proto = int(os.getenv("WTS_PROXY_FIX_X_PROTO", "1"))
     x_host = int(os.getenv("WTS_PROXY_FIX_X_HOST", "1"))
