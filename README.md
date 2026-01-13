@@ -37,6 +37,13 @@ Postgres connection details, Flask secrets, and optional reverse-proxy settings.
 The app loads `.env` automatically if `python-dotenv` is installed and logs
 whether the file was loaded at startup.
 
+### Security defaults
+
+- Development uses a relaxed CSP (report-only + inline script allowance).
+- Production enforces a strict CSP and security headers (HSTS, secure cookies).
+
+You can tune these settings in `app/config.py`.
+
 ## Database notes (PostgreSQL)
 
 The app is designed to connect to PostgreSQL. A future startup step will create

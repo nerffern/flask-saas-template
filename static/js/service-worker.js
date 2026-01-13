@@ -47,6 +47,11 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Avoid caching authenticated or API responses.
+  if (request.url.includes('/auth') || request.url.includes('/api')) {
+    return;
+  }
+
   // For navigation requests, try the network first and fall back to offline page.
   if (request.mode === 'navigate') {
     event.respondWith(
