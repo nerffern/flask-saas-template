@@ -8,6 +8,9 @@ WTS – Work Time Services - Multi-tenant work sheet & overtime management syste
 python run.py
 ```
 
+Create a `.env` file to store environment-specific settings such as database
+credentials and secret keys.
+
 ## Production
 
 ```bash
