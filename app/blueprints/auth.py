@@ -39,6 +39,7 @@ def _fetch_user_by_username(username: str) -> Optional[Dict[str, str]]:
                            web_users.username,
                            web_users.password,
                            web_users.enabled,
+                           web_users.must_change_password,
                            roles.id AS role_id,
                            roles.name AS role_name,
                            roles.enabled AS role_enabled,
@@ -67,6 +68,7 @@ def _fetch_user_by_id(user_id: int) -> Optional[Dict[str, str]]:
                     SELECT web_users.id,
                            web_users.username,
                            web_users.enabled,
+                           web_users.must_change_password,
                            roles.id AS role_id,
                            roles.name AS role_name,
                            roles.enabled AS role_enabled,
@@ -103,6 +105,32 @@ def _fetch_roles() -> list[Dict[str, str]]:
         )
 
 
+def _fetch_user_password_hash(user_id: int) -> Optional[str]:
+    """Return the password hash for a user.
+
+    We keep this separate so destructive actions can re-check the current
+    admin password without reloading the full user profile.
+    """
+
+    with get_connection() as connection:
+        result = connection.execute(
+            text("SELECT password FROM web_users WHERE id = :user_id"),
+            {"user_id": user_id},
+        ).mappings().first()
+    if not result:
+        return None
+    return result["password"]
+
+
+def _admin_password_matches(current_user: Dict[str, str], password: str) -> bool:
+    """Confirm the current admin password for destructive actions."""
+
+    password_hash = _fetch_user_password_hash(int(current_user["id"]))
+    if not password_hash:
+        return False
+    return check_password_hash(password_hash, password)
+
+
 def _is_password_strong(password: str) -> bool:
     """Basic password strength validation.
 
@@ -129,6 +157,26 @@ def load_logged_in_user() -> None:
 
     # This keeps templates and routes simple: use g.current_user everywhere.
     g.current_user = _fetch_user_by_id(int(user_id))
+
+
+@auth_blueprint.before_app_request
+def enforce_password_change() -> Optional[object]:
+    """Force password change when the user is flagged.
+
+    This keeps sensitive accounts from browsing the app until they update
+    the bootstrap or recovery password.
+    """
+
+    user = g.get("current_user")
+    if not user or not user.get("must_change_password"):
+        return None
+
+    # Allow only the change-password flow (and logout) until the flag clears.
+    allowed_endpoints = {"auth.change_password", "auth.logout", "static"}
+    if request.endpoint in allowed_endpoints:
+        return None
+
+    return redirect(url_for("auth.change_password"))
 
 
 def login_required(view: Callable) -> Callable:
@@ -189,6 +237,10 @@ def login():
         # Store just the user id in the session for minimal exposure.
         session.clear()
         session["user_id"] = user["id"]
+        if user.get("must_change_password"):
+            flash("Please update your password to continue.", "warning")
+            return redirect(url_for("auth.change_password"))
+
         flash("Welcome back!", "success")
         return redirect(url_for("main.home"))
 
@@ -203,6 +255,51 @@ def logout():
     session.clear()
     flash("You have been signed out.", "info")
     return redirect(url_for("auth.login"))
+
+
+@auth_blueprint.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    """Force the current user to update their password."""
+
+    if request.method == "POST":
+        current_password = request.form.get("current_password", "")
+        new_password = request.form.get("new_password", "")
+
+        if not _is_password_strong(new_password):
+            flash("Password must be at least 8 characters and include letters and numbers.", "danger")
+            return render_template("auth/change_password.html")
+
+        user = g.get("current_user")
+        if not user:
+            flash("Please sign in again.", "warning")
+            return redirect(url_for("auth.login"))
+
+        password_hash = _fetch_user_password_hash(int(user["id"]))
+        if not password_hash or not check_password_hash(password_hash, current_password):
+            flash("Current password is incorrect.", "danger")
+            return render_template("auth/change_password.html")
+
+        with get_connection() as connection:
+            connection.execute(
+                text(
+                    """
+                    UPDATE web_users
+                    SET password = :password,
+                        must_change_password = FALSE
+                    WHERE id = :user_id
+                    """
+                ),
+                {
+                    "password": generate_password_hash(new_password),
+                    "user_id": user["id"],
+                },
+            )
+
+        flash("Password updated successfully.", "success")
+        return redirect(url_for("main.home"))
+
+    return render_template("auth/change_password.html")
 
 
 @auth_blueprint.route("/admin")
@@ -398,6 +495,45 @@ def admin_users_password(user_id: int):
     return redirect(url_for("auth.admin_users"))
 
 
+@auth_blueprint.route("/admin/users/<int:user_id>/delete", methods=["POST"])
+@login_required
+@role_required("admin")
+def admin_users_delete(user_id: int):
+    """Delete a user account after confirming admin credentials."""
+
+    current_user = g.get("current_user")
+    if not current_user:
+        flash("Please sign in again.", "warning")
+        return redirect(url_for("auth.login"))
+
+    if current_user["id"] == user_id:
+        flash("You cannot delete your own account.", "danger")
+        return redirect(url_for("auth.admin_users"))
+
+    admin_password = request.form.get("admin_password", "")
+    # Require password confirmation for destructive actions to reduce mistakes.
+    if not admin_password or not _admin_password_matches(current_user, admin_password):
+        flash("Admin password confirmation failed.", "danger")
+        return redirect(url_for("auth.admin_users"))
+
+    with get_connection() as connection:
+        existing = connection.execute(
+            text("SELECT id FROM web_users WHERE id = :user_id"),
+            {"user_id": user_id},
+        ).mappings().first()
+        if not existing:
+            flash("User not found.", "danger")
+            return redirect(url_for("auth.admin_users"))
+
+        connection.execute(
+            text("DELETE FROM web_users WHERE id = :user_id"),
+            {"user_id": user_id},
+        )
+
+    flash("User deleted.", "success")
+    return redirect(url_for("auth.admin_users"))
+
+
 @auth_blueprint.route("/admin/roles")
 @login_required
 @role_required("admin")
@@ -488,4 +624,51 @@ def admin_roles_toggle(role_id: int):
         )
 
     flash("Role status updated.", "success")
+    return redirect(url_for("auth.admin_roles"))
+
+
+@auth_blueprint.route("/admin/roles/<int:role_id>/delete", methods=["POST"])
+@login_required
+@role_required("admin")
+def admin_roles_delete(role_id: int):
+    """Delete a custom role after confirming admin credentials."""
+
+    current_user = g.get("current_user")
+    if not current_user:
+        flash("Please sign in again.", "warning")
+        return redirect(url_for("auth.login"))
+
+    admin_password = request.form.get("admin_password", "")
+    # Require password confirmation for destructive actions to reduce mistakes.
+    if not admin_password or not _admin_password_matches(current_user, admin_password):
+        flash("Admin password confirmation failed.", "danger")
+        return redirect(url_for("auth.admin_roles"))
+
+    with get_connection() as connection:
+        role = connection.execute(
+            text("SELECT is_system FROM roles WHERE id = :role_id"),
+            {"role_id": role_id},
+        ).mappings().first()
+        if not role:
+            flash("Role not found.", "danger")
+            return redirect(url_for("auth.admin_roles"))
+
+        if role["is_system"]:
+            flash("System roles cannot be deleted.", "warning")
+            return redirect(url_for("auth.admin_roles"))
+
+        assigned_users = connection.execute(
+            text("SELECT COUNT(*) AS count FROM web_users WHERE role_id = :role_id"),
+            {"role_id": role_id},
+        ).mappings().first()
+        if assigned_users and assigned_users["count"] > 0:
+            flash("Reassign users before deleting this role.", "warning")
+            return redirect(url_for("auth.admin_roles"))
+
+        connection.execute(
+            text("DELETE FROM roles WHERE id = :role_id"),
+            {"role_id": role_id},
+        )
+
+    flash("Role deleted.", "success")
     return redirect(url_for("auth.admin_roles"))

@@ -53,6 +53,13 @@ WTS_ADMIN_PASSWORD=change-me-now
 If these values are missing, the app will not start normally and will display
 the startup error page.
 
+### Forced password change (admin bootstrap safety)
+
+When the admin user is created from `WTS_ADMIN_PASSWORD` or reset via
+`WTS_ADMIN_RESET_PASSWORD`, the account is flagged to force a password update
+on next login. The admin must provide the current password and set a new one
+before accessing any other routes.
+
 ### Admin password recovery (explicit, opt-in)
 
 If you lose access to the admin account, you can explicitly reset the admin
@@ -66,6 +73,12 @@ WTS_ADMIN_PASSWORD=your-new-strong-password
 When `WTS_ADMIN_RESET_PASSWORD` is set to `true`, startup will **only** reset
 the admin user's password and log a clear security warning. No other users are
 modified. Leave it unset (or `false`) during normal operation.
+
+### Destructive actions require password confirmation
+
+User and role deletions require the current admin password to be entered again
+as a safety check. This reduces the chance of accidental or hijacked deletions
+in shared admin sessions.
 
 ## Initial database setup (PostgreSQL)
 

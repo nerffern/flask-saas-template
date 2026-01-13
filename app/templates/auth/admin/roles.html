@@ -72,6 +72,12 @@
                       {% if role.enabled %}Disable{% else %}Enable{% endif %}
                     </button>
                   </form>
+                  <form method="post" action="{{ url_for('auth.admin_roles_delete', role_id=role.id) }}" class="mt-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <!-- Require admin password to confirm role deletions. -->
+                    <input class="form-control form-control-sm mb-2" name="admin_password" type="password" placeholder="Admin password" required>
+                    <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+                  </form>
                 </td>
               </tr>
             {% endfor %}

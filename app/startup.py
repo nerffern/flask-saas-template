@@ -106,7 +106,8 @@ def _ensure_foundational_tables() -> List[str]:
 
             # The web_users table stores authentication credentials and role
             # assignments for the web UI. Passwords are always stored as secure
-            # hashes (never plain text).
+            # hashes (never plain text). The must_change_password flag lets us
+            # force a password update after admin bootstrap or recovery.
             connection.execute(
                 text(
                     """
@@ -116,8 +117,19 @@ def _ensure_foundational_tables() -> List[str]:
                         password TEXT NOT NULL,
                         role_id INTEGER NOT NULL REFERENCES roles(id),
                         enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                        must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
                         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
+                    """
+                )
+            )
+            # Ensure must_change_password exists on older databases that were
+            # created before the column was introduced.
+            connection.execute(
+                text(
+                    """
+                    ALTER TABLE web_users
+                    ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE
                     """
                 )
             )
@@ -210,13 +222,15 @@ def _ensure_admin_user() -> List[str]:
                         "Only the admin user will be updated."
                     )
                     updates["password"] = generate_password_hash(password)
+                    updates["must_change_password"] = True
                     connection.execute(
                         text(
                             """
                             UPDATE web_users
                             SET role_id = :role_id,
                                 enabled = TRUE,
-                                password = :password
+                                password = :password,
+                                must_change_password = :must_change_password
                             WHERE id = :user_id
                             """
                         ),
@@ -239,14 +253,15 @@ def _ensure_admin_user() -> List[str]:
             connection.execute(
                 text(
                     """
-                    INSERT INTO web_users (username, password, role_id, enabled)
-                    VALUES (:username, :password, :role_id, TRUE)
+                    INSERT INTO web_users (username, password, role_id, enabled, must_change_password)
+                    VALUES (:username, :password, :role_id, TRUE, :must_change_password)
                     """
                 ),
                 {
                     "username": username,
                     "password": generate_password_hash(password),
                     "role_id": admin_role["id"],
+                    "must_change_password": True,
                 },
             )
     except Exception as exc:  # pragma: no cover - error path only
