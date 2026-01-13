@@ -4,13 +4,14 @@ import importlib
 import logging
 import os
 
-from flask import Flask
+from flask import Flask, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.blueprints.auth import auth_blueprint
 from app.blueprints.main import main_blueprint
 from app.blueprints.api import api_blueprint
 from app.config import DevelopmentConfig
+from app.startup import run_startup_checks
 
 
 def _load_dotenv_if_available() -> bool:
@@ -141,6 +142,20 @@ def create_app(config_object=DevelopmentConfig) -> Flask:
     app.register_blueprint(main_blueprint)
     app.register_blueprint(auth_blueprint)
     app.register_blueprint(api_blueprint)
+
+    startup_errors = run_startup_checks()
+    app.config["STARTUP_ERRORS"] = startup_errors
+
+    if startup_errors:
+        app.logger.error("Startup validation failed: %s", startup_errors)
+
+        @app.before_request
+        def block_requests_during_startup_failure():  # type: ignore[override]
+            """Block requests when startup validation fails."""
+
+            if request.path == "/health":
+                return None
+            return render_template("startup_error.html", errors=startup_errors), 503
 
     _apply_proxy_fix(app)
     _apply_security_headers(app)

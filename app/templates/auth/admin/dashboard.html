@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <main class="container py-5">
+    <h1 class="h3 mb-3">Admin console</h1>
+    <p class="text-muted">
+      Use these tools to manage users and roles in your starter SaaS template.
+    </p>
+    <div class="d-flex flex-column gap-2">
+      <a class="btn btn-outline-primary" href="{{ url_for('auth.admin_users') }}">
+        Manage users
+      </a>
+      <a class="btn btn-outline-primary" href="{{ url_for('auth.admin_roles') }}">
+        Manage roles
+      </a>
+    </div>
+  </main>
+{% endblock %}

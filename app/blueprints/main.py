@@ -1,6 +1,13 @@
 """Main blueprint for public-facing routes."""
 
-from flask import Blueprint, current_app, make_response, render_template, send_from_directory
+from flask import (
+    Blueprint,
+    current_app,
+    jsonify,
+    make_response,
+    render_template,
+    send_from_directory,
+)
 
 main_blueprint = Blueprint("main", __name__)
 
@@ -48,3 +55,13 @@ def favicon():
     """Expose the favicon in the expected root location."""
 
     return send_from_directory(current_app.static_folder, "icons/favicon.ico")
+
+
+@main_blueprint.route("/health")
+def health():
+    """Lightweight health endpoint used by startup validation."""
+
+    startup_errors = current_app.config.get("STARTUP_ERRORS", [])
+    if startup_errors:
+        return jsonify({"status": "error", "errors": startup_errors}), 503
+    return jsonify({"status": "ok"}), 200
