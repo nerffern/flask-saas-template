@@ -1,7 +1,7 @@
 {
-  "name": "Work Time Services",
-  "short_name": "WTS",
-  "description": "Work Time Services – Multi-tenant work time, timesheet and overtime management system",
+  "name": "Template Application",
+  "short_name": "Template",
+  "description": "Flask SaaS starter template application",
   "id": "/",
   "start_url": "/",
   "scope": "/",

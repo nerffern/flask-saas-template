@@ -1,6 +1,8 @@
-# wts-platform
+# Flask SaaS Starter Template
 
-WTS – Work Time Services - Multi-tenant work sheet & overtime management system.
+A neutral, reusable Flask SaaS starter template for internal teams. This repository
+provides a production-minded baseline (auth, RBAC, security headers, and a
+bootstrapped admin user) without embedding any product-specific behavior.
 
 ## Quick start
 
@@ -22,79 +24,91 @@ WTS – Work Time Services - Multi-tenant work sheet & overtime management syste
    python run.py
    ```
 
-## Startup validation + bootstrap (beginner-friendly overview)
+## Architecture overview
 
-The app runs a short startup checklist before serving requests. This ensures
-the environment and database are ready before anyone can sign in. If a check
-fails, the app serves a technical error page for every route except `/health`.
+- **Flask application factory** (`app/__init__.py`)
+  - Configures the app, registers blueprints, applies security headers, and
+    runs startup validation before requests are served.
+- **Blueprints** (`app/blueprints`)
+  - `main` for general pages, `auth` for login/admin flows, `api` for JSON APIs.
+- **Startup checks** (`app/startup.py`)
+  - Linear, readable checks that verify configuration, database connectivity,
+    and bootstrap core roles/admin account.
+- **Database helper** (`app/db.py`)
+  - A shared SQLAlchemy engine and connection context for consistent settings
+    across the codebase.
+- **Static assets + templates** (`static`, `app/templates`)
+  - Bootstrap-based UI and PWA assets that can be rebranded for new products.
 
-The startup sequence currently does the following (in order):
+## Startup lifecycle
 
-1. Loads environment variables (including `.env` if `python-dotenv` is present).
-2. Validates required variables (`SECRET_KEY`, database settings, admin credentials).
-3. Verifies database connectivity.
-4. Creates foundational tables (`roles`, `web_users`) if missing.
-5. Ensures the `admin` and `user` system roles exist.
-6. Ensures the admin user (from `WTS_ADMIN_USERNAME` / `WTS_ADMIN_PASSWORD`) exists.
+At startup, the application validates prerequisites before serving requests.
+If any step fails, all routes (except `/health`) return a startup error page.
 
-All of these checks live in `app/startup.py` and are intentionally easy to read
-so you can add new checks later.
+1. Load environment variables (including `.env` when `python-dotenv` is present).
+2. Validate required variables (secret key, database settings, admin bootstrap
+   credentials).
+3. Verify database connectivity.
+4. Ensure foundational tables exist (`roles`, `web_users`).
+5. Ensure system roles exist (`admin`, `user`).
+6. Ensure the admin user exists, optionally resetting the password when the
+   explicit recovery flag is enabled.
 
-## Admin bootstrap credentials (required)
+The checks are intentionally linear so teams can insert new steps as their
+product grows.
 
-Set these in your `.env` file before the first run so the admin user can be
-provisioned automatically:
+## Auth & RBAC design
 
-```bash
-WTS_ADMIN_USERNAME=admin
-WTS_ADMIN_PASSWORD=change-me-now
-```
+- **Session-based auth** with admin and standard user roles.
+- **System roles** (`admin`, `user`) are marked as `is_system` so they cannot be
+  removed accidentally.
+- **Admin-only views** live behind role checks in the `auth` blueprint.
+- **Password safety** uses hashed passwords and a forced change flag for
+  bootstrap/recovery flows.
 
-If these values are missing, the app will not start normally and will display
-the startup error page.
+## Security features
 
-### Forced password change (admin bootstrap safety)
+- **CSRF protection** enabled for session-backed forms (Flask-WTF).
+- **Session invalidation** via a forced password change for bootstrap or
+  recovery events.
+- **Security headers** (CSP, HSTS, X-Frame-Options, X-Content-Type-Options,
+  Referrer-Policy) applied centrally.
+- **Strict CSP defaults in production**, with relaxed settings for development.
 
-When the admin user is created from `WTS_ADMIN_PASSWORD` or reset via
-`WTS_ADMIN_RESET_PASSWORD`, the account is flagged to force a password update
-on next login. The admin must provide the current password and set a new one
-before accessing any other routes.
+## Configuration
 
-### Admin password recovery (explicit, opt-in)
+See `.env.example` for an example configuration. The file includes:
 
-If you lose access to the admin account, you can explicitly reset the admin
-password on the next startup:
+- PostgreSQL connection settings (or `DATABASE_URL`).
+- Flask secrets and environment toggles.
+- **Bootstrap admin credentials** (required for the first run).
+- Optional reverse proxy and CSP settings.
 
-```bash
-WTS_ADMIN_RESET_PASSWORD=true
-WTS_ADMIN_PASSWORD=your-new-strong-password
-```
+Admin bootstrap credentials are required on first run so the template can
+provision the initial admin user predictably.
 
-When `WTS_ADMIN_RESET_PASSWORD` is set to `true`, startup will **only** reset
-the admin user's password and log a clear security warning. No other users are
-modified. Leave it unset (or `false`) during normal operation.
+The template retains `WTS_*` environment variable names for bootstrap and proxy
+settings; treat the prefix as an internal legacy namespace and keep it in place
+when creating new products.
 
-### Destructive actions require password confirmation
+## Extending the template
 
-User and role deletions require the current admin password to be entered again
-as a safety check. This reduces the chance of accidental or hijacked deletions
-in shared admin sessions.
+- Add new startup checks in `app/startup.py` to validate dependencies or seed
+  data.
+- Build new features as blueprints that follow the existing `auth`/`main`/`api`
+  structure.
+- Rebrand the templates and static assets without changing core application
+  behavior.
 
-## Initial database setup (PostgreSQL)
+## What not to change
 
-Before running the app for the first time, create the database user and schema.
-You can run the following commands as a Postgres superuser:
+- **Do not bypass startup validation.** It protects against incomplete or
+  insecure deployments.
+- **Do not disable CSRF protection** for session-backed forms in production.
+- **Do not remove system role safeguards** without replacing them with an
+  equivalent control.
 
-```sql
-CREATE USER wts_user WITH PASSWORD 'changeme';
-CREATE DATABASE wts_platform OWNER wts_user;
-GRANT ALL PRIVILEGES ON DATABASE wts_platform TO wts_user;
-```
-
-Update the values to match your `.env` (or `DATABASE_URL`) if you use different
-credentials.
-
-## Which entrypoint should I use?
+## Entrypoints
 
 - **`run.py`** → local development (uses Flask's built-in server).
 - **`wsgi.py`** → production (used by Gunicorn or other WSGI servers).
@@ -140,6 +154,20 @@ is available and credentials are correct in `.env`.
 
 **Placeholder (planned):** automatic database creation + migrations on startup
 will live here once the database layer is added.
+
+### Initial database setup
+
+Before running the app for the first time, create the database user and schema.
+You can run the following commands as a Postgres superuser:
+
+```sql
+CREATE USER template_user WITH PASSWORD 'changeme';
+CREATE DATABASE template_app OWNER template_user;
+GRANT ALL PRIVILEGES ON DATABASE template_app TO template_user;
+```
+
+Update the values to match your `.env` (or `DATABASE_URL`) if you use different
+credentials.
 
 ### Database helper guidance
 

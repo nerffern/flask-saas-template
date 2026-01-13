@@ -1,7 +1,7 @@
-// Service worker for Work Time Services (WTS).
+// Service worker for the template application.
 // This uses a network-first strategy for HTML navigation and cache-first for static assets.
 
-const CACHE_VERSION = 'wts-cache-v1';
+const CACHE_VERSION = 'template-cache-v1';
 const STATIC_ASSETS = [
   '/',
   '/offline',
