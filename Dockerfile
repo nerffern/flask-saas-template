@@ -46,8 +46,8 @@ COPY . .
 # Expose the port that the application listens on.
 EXPOSE 5000
 
-# Run the application using gunicorn. Using python -m ensures the correct
+# Run the application using Gunicorn. Using python -m ensures the correct
 # interpreter path even when the executable is not on PATH.
-#CMD ["python", "-m", "gunicorn", "web:app", "--bind=0.0.0.0:5000"]
-#Note: Using "*" trusts all proxies. If you want tighter security, replace "*" with specific proxy IPs or networks (e.g., --forwarded-allow-ips "10.0.0.0/8,172.16.0.0/12").
-CMD ["python", "-m", "gunicorn", "web:app", "--bind", "0.0.0.0:5000", "--access-logfile", "-", "--error-logfile", "-", "--forwarded-allow-ips", "*"]
+# Note: Using "*" trusts all proxies. If you want tighter security, replace "*"
+# with specific proxy IPs or networks (e.g., --forwarded-allow-ips "10.0.0.0/8,172.16.0.0/12").
+CMD ["python", "-m", "gunicorn", "wsgi:app", "--bind", "0.0.0.0:5000", "--access-logfile", "-", "--error-logfile", "-", "--forwarded-allow-ips", "*"]

@@ -22,6 +22,14 @@ WTS – Work Time Services - Multi-tenant work sheet & overtime management syste
    python run.py
    ```
 
+## Which entrypoint should I use?
+
+- **`run.py`** → local development (uses Flask's built-in server).
+- **`wsgi.py`** → production (used by Gunicorn or other WSGI servers).
+
+If you're unsure, start with `run.py` locally and deploy with `gunicorn wsgi:app`
+in production.
+
 ## Environment variables
 
 All environment variables are documented in `.env.example`. This includes
@@ -34,6 +42,9 @@ whether the file was loaded at startup.
 The app is designed to connect to PostgreSQL. A future startup step will create
 the target database if it does not already exist. For now, ensure the database
 is available and credentials are correct in `.env`.
+
+**Placeholder (planned):** automatic database creation + migrations on startup
+will live here once the database layer is added.
 
 ## Production
 
