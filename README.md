@@ -113,6 +113,104 @@ when creating new products.
 - **`run.py`** → local development (uses Flask's built-in server).
 - **`wsgi.py`** → production (used by Gunicorn or other WSGI servers).
 
+If you're unsure, start with `run.py` locally and deploy with `gunicorn wsgi:app`
+in production.
+
+## Environment variables
+
+All environment variables are documented in `.env.example`. This includes
+Postgres connection details, Flask secrets, and optional reverse-proxy settings.
+The app loads `.env` automatically if `python-dotenv` is installed and logs
+whether the file was loaded at startup.
+
+### Security defaults
+
+- Development uses a relaxed CSP (report-only + inline script allowance).
+- Production enforces a strict CSP and security headers (HSTS, secure cookies).
+
+You can tune these settings in `app/config.py`.
+
+### CSRF protection (required for session-based forms)
+
+This template enables Flask-WTF CSRF protection by default to protect any
+session-authenticated POSTs (login, admin forms). CSRF works by generating a
+per-session token that must be submitted with each HTML form, blocking
+cross-site form submissions from other origins.
+
+To add CSRF protection to new forms, include the hidden field:
+
+```html
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+```
+
+If you need to disable CSRF in tests or for API-only deployments, set
+`WTS_CSRF_ENABLED=false` (or `CSRF_ENABLED=false`) in the environment.
+
+## Database notes (PostgreSQL)
+
+The app is designed to connect to PostgreSQL. A future startup step will create
+the target database if it does not already exist. For now, ensure the database
+is available and credentials are correct in `.env`.
+
+**Placeholder (planned):** automatic database creation + migrations on startup
+will live here once the database layer is added.
+
+### Initial database setup
+
+Before running the app for the first time, create the database user and schema.
+You can run the following commands as a Postgres superuser:
+
+```sql
+CREATE USER template_user WITH PASSWORD 'changeme';
+CREATE DATABASE template_app OWNER template_user;
+GRANT ALL PRIVILEGES ON DATABASE template_app TO template_user;
+```
+
+Update the values to match your `.env` (or `DATABASE_URL`) if you use different
+credentials.
+
+### Database helper guidance
+
+As the data layer grows, prefer a shared database connection helper (for example,
+an SQLAlchemy engine or pooled connection factory) that is imported wherever
+queries are executed. Centralizing the connection lifecycle avoids duplicate
+configuration, ensures consistent pooling/timeouts, and makes it easier to add
+cross-cutting concerns (tracing, retries, read/write splitting) later.
+
+This repository now ships a simple helper in `app/db.py` that provides a shared
+SQLAlchemy engine and a context-managed connection. Import and use it like this
+when you start wiring up queries:
+
+```python
+from app.db import get_connection
+
+
+def fetch_something() -> None:
+    with get_connection() as connection:
+        connection.execute("SELECT 1")
+```
+
+The helper wraps the connection in a transaction, so writes are automatically
+committed when the context exits successfully and rolled back on error.
+Connection configuration uses `DATABASE_URL` when set, or the individual `DB_*`
+variables otherwise. Pool configuration is controlled by `DB_POOL_SIZE`,
+`DB_MAX_OVERFLOW`, and `DB_POOL_TIMEOUT` in `.env`.
+
+### Passwords, tokens, and sensitive values
+
+Store user passwords using a slow, adaptive password hash (bcrypt or Argon2).
+Use a per-password salt and an appropriate work factor, and never store
+plaintext passwords or reversible ciphertext. For API tokens or secrets that
+must be verifiable, store a hash (e.g., bcrypt) and compare on access so the
+raw value is never persisted.
+
+### SECRET_KEY expectations
+
+`SECRET_KEY` must be stable across restarts and shared by all running instances
+(including Kubernetes replicas) so that session cookies and CSRF tokens remain
+valid. Avoid generating a random key at startup in production, because each new
+instance would invalidate existing sessions across the cluster.
+
 ## Production
 
 ```bash
