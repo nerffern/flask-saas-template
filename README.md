@@ -103,6 +103,22 @@ whether the file was loaded at startup.
 
 You can tune these settings in `app/config.py`.
 
+### CSRF protection (required for session-based forms)
+
+This template enables Flask-WTF CSRF protection by default to protect any
+session-authenticated POSTs (login, admin forms). CSRF works by generating a
+per-session token that must be submitted with each HTML form, blocking
+cross-site form submissions from other origins.
+
+To add CSRF protection to new forms, include the hidden field:
+
+```html
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+```
+
+If you need to disable CSRF in tests or for API-only deployments, set
+`WTS_CSRF_ENABLED=false` (or `CSRF_ENABLED=false`) in the environment.
+
 ## Database notes (PostgreSQL)
 
 The app is designed to connect to PostgreSQL. A future startup step will create

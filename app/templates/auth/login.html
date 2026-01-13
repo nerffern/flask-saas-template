@@ -10,6 +10,7 @@
           startup environment variables.
         </p>
         <form method="post" class="card card-body shadow-sm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="mb-3">
             <label class="form-label" for="username">Username</label>
             <input class="form-control" id="username" name="username" required>

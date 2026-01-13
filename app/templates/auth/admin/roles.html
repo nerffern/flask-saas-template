@@ -12,6 +12,7 @@
     <section class="mb-5">
       <h2 class="h5 mb-3">Create role</h2>
       <form method="post" action="{{ url_for('auth.admin_roles_create') }}" class="card card-body shadow-sm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="row g-3">
           <div class="col-md-4">
             <label class="form-label">Name</label>
@@ -45,6 +46,7 @@
                 <td>{{ role.name }}</td>
                 <td>
                   <form method="post" action="{{ url_for('auth.admin_roles_edit', role_id=role.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input class="form-control form-control-sm" name="description" value="{{ role.description or '' }}">
                     <button class="btn btn-link btn-sm px-0" type="submit">Update description</button>
                   </form>
@@ -65,6 +67,7 @@
                 </td>
                 <td>
                   <form method="post" action="{{ url_for('auth.admin_roles_toggle', role_id=role.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn-outline-secondary btn-sm" type="submit">
                       {% if role.enabled %}Disable{% else %}Enable{% endif %}
                     </button>

@@ -22,6 +22,9 @@ from app.db import get_connection
 
 auth_blueprint = Blueprint("auth", __name__, url_prefix="/auth")
 
+# CSRF protection is enforced globally by Flask-WTF. We include tokens in
+# every HTML form so browser-based POSTs are protected from cross-site attacks.
+
 
 def _fetch_user_by_username(username: str) -> Optional[Dict[str, str]]:
     """Fetch a user record with role details by username."""

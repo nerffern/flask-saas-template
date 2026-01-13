@@ -12,6 +12,7 @@
     <section class="mb-5">
       <h2 class="h5 mb-3">Create user</h2>
       <form method="post" action="{{ url_for('auth.admin_users_create') }}" class="card card-body shadow-sm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="row g-3">
           <div class="col-md-4">
             <label class="form-label">Username</label>
@@ -59,6 +60,7 @@
                 <td>{{ user.username }}</td>
                 <td>
                   <form method="post" action="{{ url_for('auth.admin_users_role', user_id=user.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <select class="form-select form-select-sm" name="role_id">
                       {% for role in roles %}
                         <option value="{{ role.id }}" {% if role.id == user.role_id %}selected{% endif %}>
@@ -79,11 +81,13 @@
                 <td>{{ user.created_at }}</td>
                 <td>
                   <form method="post" action="{{ url_for('auth.admin_users_toggle', user_id=user.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn-outline-secondary btn-sm" type="submit">
                       {% if user.enabled %}Disable{% else %}Enable{% endif %}
                     </button>
                   </form>
                   <form method="post" action="{{ url_for('auth.admin_users_password', user_id=user.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input class="form-control form-control-sm d-inline-block" style="width: 160px;" name="password" type="password" placeholder="New password" required>
                     <button class="btn btn-outline-primary btn-sm" type="submit">Reset</button>
                   </form>
