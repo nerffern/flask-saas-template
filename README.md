@@ -53,6 +53,20 @@ WTS_ADMIN_PASSWORD=change-me-now
 If these values are missing, the app will not start normally and will display
 the startup error page.
 
+### Admin password recovery (explicit, opt-in)
+
+If you lose access to the admin account, you can explicitly reset the admin
+password on the next startup:
+
+```bash
+WTS_ADMIN_RESET_PASSWORD=true
+WTS_ADMIN_PASSWORD=your-new-strong-password
+```
+
+When `WTS_ADMIN_RESET_PASSWORD` is set to `true`, startup will **only** reset
+the admin user's password and log a clear security warning. No other users are
+modified. Leave it unset (or `false`) during normal operation.
+
 ## Initial database setup (PostgreSQL)
 
 Before running the app for the first time, create the database user and schema.

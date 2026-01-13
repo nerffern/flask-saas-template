@@ -9,6 +9,7 @@ errors so we can present a clear technical error page when something fails.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 import os
 from typing import Callable, List
 
@@ -16,6 +17,8 @@ from sqlalchemy import text
 from werkzeug.security import generate_password_hash
 
 from app.db import get_connection
+
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -176,6 +179,15 @@ def _ensure_admin_user() -> List[str]:
     if not username or not password:
         return ["Admin username/password must be set for startup."]
 
+    # Optional recovery mechanism: when explicitly enabled, reset the admin
+    # password to the value provided in WTS_ADMIN_PASSWORD. This is off by
+    # default and must be intentionally enabled by operators.
+    reset_password = os.getenv("WTS_ADMIN_RESET_PASSWORD", "false").lower() in {
+        "true",
+        "1",
+        "yes",
+    }
+
     try:
         with get_connection() as connection:
             admin_role = connection.execute(
@@ -190,6 +202,28 @@ def _ensure_admin_user() -> List[str]:
             ).mappings().first()
 
             if existing_user:
+                updates = {"role_id": admin_role["id"], "user_id": existing_user["id"]}
+                if reset_password:
+                    # Log loudly so operators know a sensitive change happened.
+                    LOGGER.warning(
+                        "Admin password reset requested via WTS_ADMIN_RESET_PASSWORD. "
+                        "Only the admin user will be updated."
+                    )
+                    updates["password"] = generate_password_hash(password)
+                    connection.execute(
+                        text(
+                            """
+                            UPDATE web_users
+                            SET role_id = :role_id,
+                                enabled = TRUE,
+                                password = :password
+                            WHERE id = :user_id
+                            """
+                        ),
+                        updates,
+                    )
+                    return []
+
                 connection.execute(
                     text(
                         """
@@ -198,7 +232,7 @@ def _ensure_admin_user() -> List[str]:
                         WHERE id = :user_id
                         """
                     ),
-                    {"role_id": admin_role["id"], "user_id": existing_user["id"]},
+                    updates,
                 )
                 return []
 
